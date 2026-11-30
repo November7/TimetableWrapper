@@ -11,6 +11,7 @@ const state = {
   currentItem: null,
   filterText: "",
   rememberCategoryFilters: true,
+  currentSchoolYearOnly: true,
   separatePanelScroll: true,
   hideEmptyDays: false,
   wideTeacherGroups: true,
@@ -69,7 +70,7 @@ const refs = {
   themeIcon: document.getElementById("theme-icon")
 };
 
-const APP_VERSION = "1.5.2";
+const APP_VERSION = "1.5.6";
 const SIDEBAR_COLLAPSE_WIDTH = Math.max(
   1,
   Number.parseInt(String(window.TIMETABLE_SIDEBAR_COLLAPSE_WIDTH || "1000"), 10) || 1000
@@ -80,6 +81,7 @@ const FONT_SCALE_STEP = 0.1;
 const PANEL_SCROLL_MODE_STORAGE_KEY = "panelScrollMode";
 const HIDE_EMPTY_DAYS_STORAGE_KEY = "hideEmptyDays";
 const REMEMBER_CATEGORY_FILTERS_STORAGE_KEY = "rememberCategoryFilters";
+const CURRENT_SCHOOL_YEAR_ONLY_STORAGE_KEY = "currentSchoolYearOnly";
 const WIDE_TEACHER_GROUPS_STORAGE_KEY = "wideTeacherGroups";
 const WIDE_ROOM_GROUPS_STORAGE_KEY = "wideRoomGroups";
 const HISTORY_STATE_VERSION = 1;
@@ -261,6 +263,7 @@ async function init() {
   setupRememberCategoryFiltersMode();
   setupWideTeacherGroupsMode();
   setupWideRoomGroupsMode();
+  state.currentSchoolYearOnly = localStorage.getItem(CURRENT_SCHOOL_YEAR_ONLY_STORAGE_KEY) !== "false";
   attachEvents();
   renderLabelControls();
   state.currentPlanRoot = DEFAULT_PLAN_ROOT;
@@ -431,6 +434,24 @@ function applyRememberCategoryFiltersMode(enabled, options) {
       REMEMBER_CATEGORY_FILTERS_STORAGE_KEY,
       state.rememberCategoryFilters ? "true" : "false"
     );
+    renderItems();
+  }
+}
+
+async function applyCurrentSchoolYearOnlyMode(enabled) {
+  state.currentSchoolYearOnly = Boolean(enabled);
+  localStorage.setItem(
+    CURRENT_SCHOOL_YEAR_ONLY_STORAGE_KEY,
+    state.currentSchoolYearOnly ? "true" : "false"
+  );
+
+  await loadPlanSources();
+  renderPlanSourceOptions();
+
+  // Wybrana wersja planu mogła wypaść z listy po zawężeniu do bieżącego roku.
+  const currentRoot = getPlanRoot();
+  if (!state.planSources.some((source) => normalizePlanRoot(source.root) === normalizePlanRoot(currentRoot))) {
+    await switchPlanRoot(DEFAULT_PLAN_ROOT);
   }
 }
 
@@ -752,9 +773,11 @@ function attachEvents() {
       renderLabelControls();
       renderItems();
 
-      const first = getFilteredItems()[0];
+      const first = getFilteredItems().find((item) => item.category === state.currentCategory);
       if (first) {
         await selectItem(first.path);
+      } else if (!state.rememberCategoryFilters && state.filterText) {
+        return;
       } else {
         setStatus("Brak wynikow dla tej kategorii.", false);
       }
@@ -1029,9 +1052,9 @@ function getArchiveFolderNames(doc) {
         date: parsedDate
       };
     })
-    .filter((entry) => entry.date && entry.date.getTime() >= schoolYearStartDate.getTime())
+    .filter((entry) => entry.date && (!state.currentSchoolYearOnly || entry.date.getTime() >= schoolYearStartDate.getTime()))
     .sort((a, b) => b.date.getTime() - a.date.getTime())
-    .slice(0, ARCHIVE_MAX_ENTRIES)
+    .slice(0, state.currentSchoolYearOnly ? ARCHIVE_MAX_ENTRIES : undefined)
     .map((entry) => entry.name);
 }
 
@@ -1150,7 +1173,16 @@ function getFilteredItems() {
     return items;
   }
 
-  return items.filter((item) => item.label.toLowerCase().includes(state.filterText));
+  const matches = (item) => item.label.toLowerCase().includes(state.filterText);
+  if (state.rememberCategoryFilters) {
+    return items.filter(matches);
+  }
+
+  // Wspólne wyszukiwanie: bieżąca kategoria na początku, potem pozostałe.
+  const otherCategories = Object.keys(state.categories).filter((key) => key !== state.currentCategory);
+  return [state.currentCategory, ...otherCategories].flatMap((key) =>
+    (state.categories[key] || []).filter(matches)
+  );
 }
 
 function renderItems() {
@@ -1394,6 +1426,20 @@ function renderLabelControls() {
   createScrollModeToggle();
   createHideEmptyDaysToggle();
   createRememberCategoryFiltersToggle();
+  createCurrentSchoolYearOnlyToggle();
+}
+
+function createCurrentSchoolYearOnlyToggle() {
+  const toggle = createToggleLine({
+    id: "current-school-year-only-toggle",
+    text: "Tylko obecny rok szkolny",
+    checked: state.currentSchoolYearOnly,
+    onChange: (checked) => {
+      applyCurrentSchoolYearOnlyMode(checked);
+    }
+  });
+
+  refs.labelControls.appendChild(toggle);
 }
 
 function createScrollModeToggle() {
@@ -1451,7 +1497,7 @@ function createWideRoomGroupsToggle() {
 function createRememberCategoryFiltersToggle() {
   const toggle = createToggleLine({
     id: "remember-category-filters-toggle",
-    text: "Pamietaj filtrowania w kategoriach",
+    text: "Filtrowanie w kategoriach",
     checked: state.rememberCategoryFilters,
     onChange: (checked) => {
       applyRememberCategoryFiltersMode(checked);
@@ -1724,7 +1770,7 @@ function renderGeneratedInfo(plan) {
     // parts.push(plan.validFrom);
   }
 
-  parts.push("Wygenerowano za pomocą programu Vulcan");
+  parts.push("Dane źródłowe: plan lekcji | Vulcan");
   info.append(parts.join(" | "));
 
   const repo_link = document.createElement("a");

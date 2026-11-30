@@ -5,7 +5,7 @@
 
 Wrapper planu lekcji oparty o dane z oryginalnego folderu wygenerowanego przez program **Plan Lekcji firmy Vulcan**. Aplikacja pobiera i parsuje oryginalne pliki HTML, a następnie renderuje plan w przejrzystym widoku bez ramek.
 
-Aktualna wersja: **1.5.2**. Dostępne są dwa osobne warianty wdrożenia:
+Aktualna wersja: **1.5.6**. Dostępne są dwa osobne warianty wdrożenia:
 
 | Wariant | Plik wejściowy | Dostęp do planu | Przyciski w nagłówku |
 | --- | --- | --- | --- |
@@ -91,6 +91,10 @@ Wariant PHP ma niezależny widok aplikacji, chroni też źródła planu i archiw
 
 Konfiguracja aplikacji Entra ID, pliku `auth/config.php` i plików `.htaccess`: **[instrukcja Microsoft 365](microsoft-365.md)**.
 
+Logowanie jest zapamiętywane także po zamknięciu przeglądarki, domyślnie przez 7 dni od zalogowania. W istniejącym `auth/config.php` zmień `session_seconds` z `3600` na `604800`, aby korzystać z tego okresu. Zakres ustawienia wynosi od 300 sekund do 30 dni; aktywność nie przedłuża sesji. Nowe ustawienie obowiązuje po ponownym zalogowaniu. Wylogowanie usuwa sesję od razu. Usunięcie ciasteczek lub zamknięcie okna prywatnego wymaga ponownego logowania.
+
+Sesja aplikacji ma własny termin ważności, niezależny od terminu tokenu ID Microsoft, który jest weryfikowany podczas logowania. Zmiany uprawnień w Entra ID są sprawdzane przy kolejnym logowaniu; dobierz czas sesji do potrzeb organizacji. Dla plikowych sesji PHP aplikacja używa własnego katalogu `timetable-sessions-*` w katalogu tymczasowym systemu, z prawem zapisu dla PHP. Hosting musi zachowywać te pliki przez wybrany czas sesji (również przy zewnętrznym sprzątaniu plików tymczasowych); dla innych mechanizmów zapisu sesji trzeba odpowiednio ustawić retencję po stronie serwera. Zmiana katalogu sesji wymaga jednorazowego ponownego logowania dotychczasowych użytkowników.
+
 ### Wariant publiczny HTML
 
 Uruchom serwer HTTP z katalogu **nadrzędnego** względem projektu, tak aby foldery `plan`, `stareplany`, opcjonalny `nowyplan` i `TimetableWrapper` były dostępne obok siebie:
@@ -148,11 +152,13 @@ Domyślna ścieżka do archiwum to folder `../stareplany` (czyli folder obok `..
 <script>window.TIMETABLE_ARCHIVE_ROOT = "../inna-sciezka-do-archiwum";</script>
 ```
 
-Lista archiwów domyślnie ograniczona jest do 24 wpisów. Limit można zmienić:
+Domyślnie lista archiwów obejmuje bieżący rok szkolny i maksymalnie 24 wpisy. Limit można zmienić:
 
 ```html
 <script>window.TIMETABLE_ARCHIVE_MAX_ENTRIES = 10;</script>
 ```
+
+Wyłączenie opcji **Tylko obecny rok szkolny** w ustawieniach wyświetlania pokazuje wszystkie datowane archiwa, bez ograniczenia roku i liczby wpisów. Ustawienie jest zapamiętywane w przeglądarce.
 
 ### Konfiguracja progu zwijania panelu bocznego
 
@@ -217,7 +223,8 @@ Przetwarzanie nazwy przedmiotu wykonywane jest w kolejności: `mapowanie nazwy` 
 
 - **Wersje planu** — aktualny, opcjonalny nowy plan z datą obowiązywania oraz archiwa; brak nowego planu ukrywa jego pozycję w menu.
 - **Trzy kategorie** — oddziały, nauczyciele, sale; przełączane zakładkami.
-- **Wyszukiwanie** — filtrowanie listy w czasie rzeczywistym.
+- **Wyszukiwanie** — filtrowanie listy w czasie rzeczywistym; wyłączenie opcji „Filtrowanie w kategoriach” umożliwia wspólne wyszukiwanie oddziałów, nauczycieli i sal.
+- **Pełna historia archiwów** — wyłączenie opcji „Tylko obecny rok szkolny” pokazuje również starsze plany, bez limitu liczby pozycji.
 - **Etykiety w komórkach** — przełączniki widoczności linków do nauczyciela, sali i oddziału (osobno dla każdej kategorii).
 - **Rozmiar czcionki** — przyciski A− / A+ skalują treść planu (zakres 80–130%, zapisywany lokalnie).
 - **Motyw jasny/ciemny** — przełącznik z automatycznym wykrywaniem preferencji systemowych; wybór zapisywany lokalnie.
@@ -289,10 +296,26 @@ Do Git trafiają `auth/composer.json` i `auth/composer.lock`; nie trafiają `aut
 
 ## Historia wersji
 
-### Zmiany niewydane
+### 1.5.6 (2026-11-30)
 
+- Przywrócono zmiany z wersji 1.5.3–1.5.5 pominięte przy scaleniu: wyszukiwanie globalne, opcję pełnej historii archiwów, zapamiętywanie logowania oraz opis źródła danych w stopce. Ujednolicono numer wersji aplikacji i zasobów.
 - Dodano opcjonalny nowy plan z konfigurowalną ścieżką `TIMETABLE_NEW_PLAN_ROOT` (domyślnie `/nowyplan`), automatycznym odczytem daty i ukrywaniem pozycji przy braku danych.
 - Dodano obsługę nowego planu w wariancie PHP przez opcjonalne `new_plan_dir` oraz montowanie folderu w Docker Compose.
+
+### 1.5.5 (2026-10-26)
+
+- Dodano zapamiętywanie logowania Microsoft 365 po zamknięciu przeglądarki, domyślnie przez 7 dni od zalogowania. Czas można ustawić przez `session_seconds`; w istniejącej konfiguracji należy zmienić `3600` na `604800`, aby korzystać z okresu 7 dni.
+- Uniezależniono czas sesji aplikacji od ważności tokenu ID Microsoft i wydzielono katalog plikowych sesji PHP. Wylogowanie nadal natychmiast kończy sesję.
+
+### 1.5.4 (2026-10-23)
+
+- Dodano opcję „Tylko obecny rok szkolny” (domyślnie włączona). Po wyłączeniu lista wersji planów zawiera pełną historię archiwum, bez limitu roku szkolnego i liczby pozycji. Ustawienie jest zapamiętywane.
+
+### 1.5.3 (2026-10-23)
+
+- Opcja „Filtrowanie w kategoriach”: po włączeniu wyszukiwanie działa osobno w każdej kategorii (nauczyciele/sale/oddziały) i pamięta ostatnio wpisany tekst.
+- Po wyłączeniu opcji wyszukiwanie jest wspólne dla wszystkich kategorii niezależnie od aktywnej zakładki (np. „1” pokaże klasy 1ta, 1tp oraz sale 11, 12, 31); wyniki z bieżącej kategorii są na początku listy.
+- Przełączenie opcji od razu odświeża listę wyników.
 
 ### 1.5.2 (2026-10-22)
 

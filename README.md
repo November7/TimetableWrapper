@@ -120,7 +120,7 @@ Domyślna ścieżka to `../plan`. Można ją nadpisać, dodając przed dołącze
 
 ### Konfiguracja nowego planu
 
-Jeden plan przygotowany na przyszłość można umieścić pod adresem `/nowyplan` (domyślnie od głównego katalogu domeny). Ścieżkę ustawiasz w `index.html` przed dołączeniem `scripts/app.min.js`:
+Jeden plan przygotowany na przyszłość można umieścić pod adresem `/nowyplan` (domyślnie od głównego katalogu domeny). W `index.html` jest już ustawiona zmienna JS przed dołączeniem `scripts/app.min.js`; aby zmienić ścieżkę, edytuj jej wartość:
 
 ```html
 <script>window.TIMETABLE_NEW_PLAN_ROOT = "/nowyplan";</script>
@@ -128,9 +128,17 @@ Jeden plan przygotowany na przyszłość można umieścić pod adresem `/nowypla
 
 Możesz wskazać inny adres, np. `../nowyplan` dla folderu obok projektu. Folder powinien zawierać pełny eksport Vulcan, w tym `lista.html` i wskazane w niej pliki planów.
 
+Zmiana samej wartości w `index.html` nie wymaga przebudowania pliku `.min.js`. Po dodaniu lub usunięciu folderu odśwież stronę — dostępność nowego planu jest sprawdzana przy jej ładowaniu.
+
 Pozycja **Nowy plan (obowiązujący od DD.MM.RRRR)** pojawia się po aktualnym planie, przed archiwami. Data pochodzi z pola „Obowiązuje od:” w pierwszym planie wskazanym przez `lista.html`, odczytywanego tak samo jak dla aktualnego planu. Jeśli brakuje daty, etykieta brzmi **Nowy plan**. Jeśli folder nie istnieje, jest niedostępny albo nie zawiera poprawnego planu, pozycja nie jest wyświetlana; aktualny plan i archiwa pozostają dostępne. Plan aktualny nadal jest wybierany domyślnie. Nowy plan nie staje się automatycznie aktualnym po nadejściu daty — wymiana plików pozostaje po stronie administratora.
 
 W wariancie PHP ustaw opcjonalne `new_plan_dir` w `auth/config.php` na ścieżkę do folderu na serwerze. Widok sam ustawia `TIMETABLE_NEW_PLAN_ROOT` na chroniony adres `index.php/source/nowyplan`. Brak ustawienia lub folderu ukrywa nowy plan. Katalog zabezpiecz tak samo jak pozostałe źródła danych. Docker Compose montuje `../nowyplan` jako `/var/www/nowyplan` tylko do odczytu.
+
+Sprawdzenie wdrożenia:
+
+1. Z dostępnym folderem nowego planu odśwież stronę i sprawdź pozycję **Nowy plan (obowiązujący od DD.MM.RRRR)** oraz datę zgodną z jego plikiem HTML.
+2. Wybierz nowy plan, następnie aktualny i archiwalny (jeśli dostępny); sprawdź, czy każda opcja wczytuje właściwe dane.
+3. Na środowisku testowym tymczasowo zmień nazwę folderu nowego planu i odśwież stronę. Pozycja **Nowy plan** powinna zniknąć, a aktualny plan i archiwa nadal działać. Przywróć nazwę folderu po sprawdzeniu.
 
 ### Konfiguracja ścieżki do archiwum
 
@@ -244,6 +252,11 @@ TimetableWrapper/
 ../plan/                # Folder z plikami Vulcan (poza projektem)
     lista.html
     ...
+
+../nowyplan/             # Opcjonalny folder jednego przyszłego planu
+    lista.html
+    plany/
+        ...
 
 ../stareplany/          # Folder archiwalnych planow (poza projektem)
     2025-09-01/

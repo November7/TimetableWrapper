@@ -9,7 +9,7 @@ function tt_source_path(string $path, array $config): ?string
     }
     $parts = explode('/', trim($path, '/'));
     $rootKey = array_shift($parts);
-    $setting = ['plan' => 'plan_dir', 'stareplany' => 'archive_dir'][$rootKey] ?? null;
+    $setting = ['plan' => 'plan_dir', 'stareplany' => 'archive_dir', 'nowyplan' => 'new_plan_dir'][$rootKey] ?? null;
     if ($setting === null) {
         return null;
     }
@@ -18,7 +18,11 @@ function tt_source_path(string $path, array $config): ?string
             return null;
         }
     }
-    $root = realpath($config[$setting]);
+    $directory = $config[$setting] ?? null;
+    if (!is_string($directory) || $directory === '') {
+        return null;
+    }
+    $root = realpath($directory);
     if ($root === false || !is_dir($root)) {
         return null;
     }

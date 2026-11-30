@@ -73,8 +73,9 @@ if (!defined('TIMETABLE_AUTH_VIEW')) { http_response_code(404); exit; }
     window.TIMETABLE_SIDEBAR_COLLAPSE_WIDTH = 1200;
     window.TIMETABLE_PLAN_ROOT = <?= json_encode($basePath . 'index.php/source/plan', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.TIMETABLE_ARCHIVE_ROOT = <?= json_encode($basePath . 'index.php/source/stareplany', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    window.TIMETABLE_NEW_PLAN_ROOT = <?= json_encode($basePath . 'index.php/source/nowyplan', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.TIMETABLE_LOGIN_URL = <?= json_encode($appUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
   </script>
-  <script src="<?= tt_escape($assetBase) ?>scripts/app.min.js?v=1.5.2"></script>
+  <script src="<?= tt_escape($assetBase) ?>scripts/app.min.js?v=1.5.2-new-plan"></script>
 </body>
 </html>

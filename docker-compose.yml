@@ -9,6 +9,7 @@ services:
       - ./auth/config.php:/var/www/html/auth/config.php:ro
       - ../plan:/var/www/plan:ro
       - ../stareplany:/var/www/stareplany:ro
+      - ../nowyplan:/var/www/nowyplan:ro
 
 volumes:
   auth_vendor:

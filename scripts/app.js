@@ -92,6 +92,7 @@ const DEFAULT_PLAN_ROOT = normalizePlanRoot(window.TIMETABLE_PLAN_ROOT || "../pl
 const DEFAULT_ARCHIVE_ROOT = normalizePlanRoot(
   window.TIMETABLE_ARCHIVE_ROOT || buildSiblingRoot(DEFAULT_PLAN_ROOT, "../stareplany")
 );
+const NEW_PLAN_ROOT = normalizePlanRoot(window.TIMETABLE_NEW_PLAN_ROOT || "/nowyplan");
 const SUBJECT_NAME_MAP = createSubjectNameMap(window.TIMETABLE_SUBJECT_NAME_MAP);
 const SUBJECT_WORD_ABBREVIATION_MAP = createSubjectWordAbbreviationMap(
   window.TIMETABLE_SUBJECT_WORD_ABBREVIATION_MAP
@@ -879,9 +880,15 @@ async function loadPlanSources() {
   const sources = [
     {
       label: state.currentPlanSourceLabel || "Aktualny",
-      root: DEFAULT_PLAN_ROOT
+      root: DEFAULT_PLAN_ROOT,
+      type: "current"
     }
   ];
+
+  const newSource = await loadNewPlanSource();
+  if (newSource) {
+    sources.push(newSource);
+  }
 
   try {
     const response = await fetchPlanResource(archiveRoot + "/");
@@ -894,7 +901,8 @@ async function loadPlanSources() {
       folders.forEach((name) => {
         sources.push({
           label: name,
-          root: toPlanPath(name, archiveRoot)
+          root: toPlanPath(name, archiveRoot),
+          type: "archive"
         });
       });
     }
@@ -903,6 +911,37 @@ async function loadPlanSources() {
   }
 
   state.planSources = sources;
+}
+
+async function loadNewPlanSource() {
+  if (NEW_PLAN_ROOT === DEFAULT_PLAN_ROOT) {
+    return null;
+  }
+
+  try {
+    const response = await fetchPlanResource(toPlanPath("lista.html", NEW_PLAN_ROOT));
+    if (!response.ok) {
+      return null;
+    }
+
+    const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+    const firstItem = ["oddzialy", "nauczyciele", "sale"]
+      .flatMap((category) => parseCategory(doc, category, NEW_PLAN_ROOT))[0];
+    if (!firstItem) {
+      return null;
+    }
+
+    const plan = await loadPlan(firstItem.path);
+    const date = extractIsoDateFromText(plan.validFrom);
+    return {
+      label: date ? `Nowy plan (obowiązujący ${date})` : "Nowy plan",
+      root: NEW_PLAN_ROOT,
+      type: "new"
+    };
+  } catch (error) {
+    console.warn("Nie udało się odczytać nowego planu.", error);
+    return null;
+  }
 }
 
 function updateCurrentPlanSourceLabelFromPlan(plan) {
@@ -1038,24 +1077,22 @@ function renderPlanSourceOptions() {
 
   refs.planSourceSelect.innerHTML = "";
 
-  state.planSources.forEach((source, index) => {
-    const option = document.createElement("option");
-    option.value = source.root;
-    let prefix = '';
-    if (index >= 1) {
-      prefix = ' ▸ Obowiązujący ';
-    }
-
-    option.textContent = prefix + source.label;
-    refs.planSourceSelect.appendChild(option);
-
-    if (index === 0 && state.planSources.length > 1) {
+  let archiveSeparatorAdded = false;
+  state.planSources.forEach((source) => {
+    if (source.type === "archive" && !archiveSeparatorAdded) {
       const separator = document.createElement("option");
       separator.value = "";
       separator.textContent = "Archiwalne:";
       separator.disabled = true;
       refs.planSourceSelect.appendChild(separator);
+      archiveSeparatorAdded = true;
     }
+
+    const option = document.createElement("option");
+    option.value = source.root;
+    const prefix = source.type === "archive" ? " ▸ Obowiązujący " : "";
+    option.textContent = prefix + source.label;
+    refs.planSourceSelect.appendChild(option);
   });
 
   refs.planSourceSelect.value = getPlanRoot();

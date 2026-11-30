@@ -3,6 +3,7 @@ node_modules/
 index-test.html
 plan/
 stareplany/
+nowyplan/
 auth/config.php
 auth/config.php.*
 auth/config.*.php

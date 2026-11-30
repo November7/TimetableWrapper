@@ -18,6 +18,7 @@ Usunięcie przycisku oryginalnego planu nie blokuje odczytu danych przez zalogow
 
 - Folder z planem wygenerowanym przez Vulcan (domyślnie katalog `plan` obok folderu projektu).
 - Plan jest poprawnie parsowany pod warunkiem, że został wyeksportowany z zaznaczoną opcją „drzewko z lewej strony”, a pozostałe opcje eksportu pozostawiono jako domyślne.
+- Folder `nowyplan` (opcjonalnie) z jednym planem przygotowanym na przyszłość.
 - Folder `stareplany` obok folderu `plan` (opcjonalnie) z podfolderami archiwalnych wersji planu.
 - Lokalny serwer HTTP — aplikacja korzysta z `fetch()`, który nie działa przy otwarciu pliku bezpośrednio z dysku (`file://`) lub  publiczny serwer produkcyjny.
 - Wariant z logowaniem: Apache 2.4 z `mod_rewrite`, PHP 8.3 lub nowszy z rozszerzeniami cURL i OpenSSL, Composer 2 oraz HTTPS. Serwer musi obsługiwać sesje PHP i mieć dostęp HTTPS do usług logowania Microsoft.
@@ -39,7 +40,7 @@ Usunięcie przycisku oryginalnego planu nie blokuje odczytu danych przez zalogow
 
 3. Wyślij do katalogu aplikacji wyłącznie `index.php`, pliki PHP z `auth/`, `auth/.htaccess`, `auth/vendor/`, `css/`, pliki `scripts/*.js` i `images/`. Skopiuj **`deploy/php-app.htaccess` jako główny `.htaccess` obok `index.php`**. Nie wysyłaj `index.html`, repozytorium `.git`, `.tools`, `.test-output`, `node_modules`, plików Docker, kopii zapasowych ani logów.
 4. Utwórz na serwerze `auth/config.php` na podstawie `auth/config.example.php`. Ustaw identyfikatory, sekret, produkcyjny `app_url` z HTTPS i ścieżki do danych. Alternatywnie umieść konfigurację poza katalogiem WWW i wskaż ją zmienną środowiskową `TIMETABLE_AUTH_CONFIG` dostępną dla PHP. Sekret nie trafia do Git.
-5. Umieść `plan/` i `stareplany/` **poza DocumentRoot serwera**, z prawem odczytu dla PHP. Samo umieszczenie ich poza katalogiem aplikacji nie wystarcza, jeśli nadal są publiczne. Jeżeli muszą pozostać w przestrzeni WWW, skopiuj `deploy/deny-direct-access.htaccess` jako `.htaccess` do obu katalogów i sprawdź blokadę HTTP.
+5. Umieść `plan/`, `stareplany/` i opcjonalny `nowyplan/` **poza DocumentRoot serwera**, z prawem odczytu dla PHP. Samo umieszczenie ich poza katalogiem aplikacji nie wystarcza, jeśli nadal są publiczne. Jeżeli muszą pozostać w przestrzeni WWW, skopiuj `deploy/deny-direct-access.htaccess` jako `.htaccess` do każdego z tych katalogów i sprawdź blokadę HTTP.
 6. Włącz obsługę `.htaccess`. Przykładowa sekcja konfiguracji Apache dla katalogu aplikacji:
 
    ```apache
@@ -54,7 +55,7 @@ Usunięcie przycisku oryginalnego planu nie blokuje odczytu danych przez zalogow
 7. Wymuś HTTPS w konfiguracji hostingu/VirtualHost. Ustaw `display_errors=Off`, `log_errors=On`, zapis sesji poza DocumentRoot i brak prawa zapisu procesu PHP do kodu aplikacji. W logach dostępu nie zapisuj parametrów query callback — mogą zawierać jednorazowy kod OAuth. Przykład formatu logów Apache z samą ścieżką znajduje się w [instrukcji Microsoft 365](microsoft-365.md).
 8. Przed udostępnieniem sprawdź wdrożenie w prywatnym oknie przeglądarki:
    - `index.php` wyświetla wyłącznie logowanie, także po dopisaniu `?preview=1` lub `?auth=callback&code=test&state=test`.
-   - `index.php/source/plan/lista.html` i `index.php/source/stareplany/` zwracają **401** bez sesji.
+   - `index.php/source/plan/lista.html`, `index.php/source/stareplany/` i `index.php/source/nowyplan/lista.html` zwracają **401** bez sesji.
    - `index.html`, `auth/config.php`, `.git/config`, `.tools/preview-server.cjs` oraz bezpośrednie adresy danych są niedostępne (**403/404**).
    - Po prawdziwym logowaniu Microsoft plan się ładuje; po wylogowaniu chronione dane ponownie zwracają **401**.
 
@@ -70,7 +71,7 @@ Skopiuj przykładową konfigurację i uzupełnij dane aplikacji Entra ID:
 Copy-Item auth\config.example.php auth\config.php
 ```
 
-W `auth/config.php` ustaw `tenant_id`, `client_id`, `client_secret` i `app_url` zgodnie z [instrukcją Microsoft 365](microsoft-365.md). Domyślne ścieżki planów w tej konfiguracji odpowiadają wolumenom Compose: `../plan` i `../stareplany` względem katalogu projektu.
+W `auth/config.php` ustaw `tenant_id`, `client_id`, `client_secret` i `app_url` zgodnie z [instrukcją Microsoft 365](microsoft-365.md). Domyślne ścieżki planów w tej konfiguracji odpowiadają wolumenom Compose: `../plan`, `../stareplany` i opcjonalny `../nowyplan` względem katalogu projektu.
 
 Uruchom kontener z katalogu projektu:
 
@@ -92,7 +93,7 @@ Konfiguracja aplikacji Entra ID, pliku `auth/config.php` i plików `.htaccess`: 
 
 ### Wariant publiczny HTML
 
-Uruchom serwer HTTP z katalogu **nadrzędnego** względem projektu, tak aby foldery `plan`, `stareplany` i `TimetableWrapper` były dostępne obok siebie:
+Uruchom serwer HTTP z katalogu **nadrzędnego** względem projektu, tak aby foldery `plan`, `stareplany`, opcjonalny `nowyplan` i `TimetableWrapper` były dostępne obok siebie:
 
 ```powershell
 cd "path_to_directory_containing_local_repo"
@@ -105,17 +106,31 @@ Następnie otwórz w przeglądarce:
 http://localhost:5500/TimetableWrapper/
 ```
 
-Na produkcję publiczną wyślij `index.html`, `css/`, pliki `scripts/*.js` oraz dostępne przez HTTP dane `plan/` i `stareplany/`. Nie instaluj blokad `.htaccess` przeznaczonych dla wariantu PHP. Lokalny serwer z katalogu nadrzędnego służy wyłącznie do testów — nie udostępniaj przez niego całego katalogu roboczego w Internecie.
+Na produkcję publiczną wyślij `index.html`, `css/`, pliki `scripts/*.js` oraz dostępne przez HTTP dane `plan/`, `stareplany/` oraz opcjonalny `nowyplan/`. Nie instaluj blokad `.htaccess` przeznaczonych dla wariantu PHP. Lokalny serwer z katalogu nadrzędnego służy wyłącznie do testów — nie udostępniaj przez niego całego katalogu roboczego w Internecie.
 
 ### Konfiguracja ścieżki do planu
 
-Poniższe ścieżki URL dotyczą wariantu publicznego. W wariancie PHP ustaw `plan_dir` i `archive_dir` w konfiguracji serwera; widok automatycznie kieruje żądania przez `index.php/source/...`.
+Poniższe ścieżki URL dotyczą wariantu publicznego. W wariancie PHP ustaw `plan_dir`, `archive_dir` i opcjonalnie `new_plan_dir` w konfiguracji serwera; widok automatycznie kieruje żądania przez `index.php/source/...`.
 
 Domyślna ścieżka to `../plan`. Można ją nadpisać, dodając przed dołączeniem skryptu:
 
 ```html
 <script>window.TIMETABLE_PLAN_ROOT = "../inna-sciezka";</script>
 ```
+
+### Konfiguracja nowego planu
+
+Jeden plan przygotowany na przyszłość można umieścić pod adresem `/nowyplan` (domyślnie od głównego katalogu domeny). Ścieżkę ustawiasz w `index.html` przed dołączeniem `scripts/app.min.js`:
+
+```html
+<script>window.TIMETABLE_NEW_PLAN_ROOT = "/nowyplan";</script>
+```
+
+Możesz wskazać inny adres, np. `../nowyplan` dla folderu obok projektu. Folder powinien zawierać pełny eksport Vulcan, w tym `lista.html` i wskazane w niej pliki planów.
+
+Pozycja **Nowy plan (obowiązujący od DD.MM.RRRR)** pojawia się po aktualnym planie, przed archiwami. Data pochodzi z pola „Obowiązuje od:” w pierwszym planie wskazanym przez `lista.html`, odczytywanego tak samo jak dla aktualnego planu. Jeśli brakuje daty, etykieta brzmi **Nowy plan**. Jeśli folder nie istnieje, jest niedostępny albo nie zawiera poprawnego planu, pozycja nie jest wyświetlana; aktualny plan i archiwa pozostają dostępne. Plan aktualny nadal jest wybierany domyślnie. Nowy plan nie staje się automatycznie aktualnym po nadejściu daty — wymiana plików pozostaje po stronie administratora.
+
+W wariancie PHP ustaw opcjonalne `new_plan_dir` w `auth/config.php` na ścieżkę do folderu na serwerze. Widok sam ustawia `TIMETABLE_NEW_PLAN_ROOT` na chroniony adres `index.php/source/nowyplan`. Brak ustawienia lub folderu ukrywa nowy plan. Katalog zabezpiecz tak samo jak pozostałe źródła danych. Docker Compose montuje `../nowyplan` jako `/var/www/nowyplan` tylko do odczytu.
 
 ### Konfiguracja ścieżki do archiwum
 
@@ -192,6 +207,7 @@ Przetwarzanie nazwy przedmiotu wykonywane jest w kolejności: `mapowanie nazwy` 
 
 ## Funkcje
 
+- **Wersje planu** — aktualny, opcjonalny nowy plan z datą obowiązywania oraz archiwa; brak nowego planu ukrywa jego pozycję w menu.
 - **Trzy kategorie** — oddziały, nauczyciele, sale; przełączane zakładkami.
 - **Wyszukiwanie** — filtrowanie listy w czasie rzeczywistym.
 - **Etykiety w komórkach** — przełączniki widoczności linków do nauczyciela, sali i oddziału (osobno dla każdej kategorii).
@@ -259,6 +275,11 @@ Do Git trafiają `auth/composer.json` i `auth/composer.lock`; nie trafiają `aut
 ---
 
 ## Historia wersji
+
+### Zmiany niewydane
+
+- Dodano opcjonalny nowy plan z konfigurowalną ścieżką `TIMETABLE_NEW_PLAN_ROOT` (domyślnie `/nowyplan`), automatycznym odczytem daty i ukrywaniem pozycji przy braku danych.
+- Dodano obsługę nowego planu w wariancie PHP przez opcjonalne `new_plan_dir` oraz montowanie folderu w Docker Compose.
 
 ### 1.5.2 (2026-10-22)
 

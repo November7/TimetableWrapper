@@ -957,7 +957,7 @@ async function loadNewPlanSource() {
     const plan = await loadPlan(firstItem.path);
     const date = extractIsoDateFromText(plan.validFrom);
     return {
-      label: date ? `Nowy plan (obowiązujący ${date})` : "Nowy plan",
+      label: date ? `Nowy (${date})` : "Nowy",
       root: NEW_PLAN_ROOT,
       type: "new"
     };
@@ -973,7 +973,7 @@ function updateCurrentPlanSourceLabelFromPlan(plan) {
   }
 
   const date = extractIsoDateFromText(plan.validFrom);
-  const nextLabel = date ? `Aktualny (${date} r.)` : "Aktualny";
+  const nextLabel = date ? `Aktualny (${date})` : "Aktualny";
   if (nextLabel === state.currentPlanSourceLabel) {
     return;
   }
